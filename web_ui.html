@@ -1,0 +1,1665 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quest Completer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-canvas: #07060b;
+      --bg-sidebar: rgba(11, 10, 18, 0.82);
+      --bg-surface: rgba(255, 255, 255, 0.024);
+      --bg-surface-hover: rgba(255, 255, 255, 0.045);
+      --bg-elevated: #11101a;
+      --bg-terminal: #08070d;
+
+      --border-hairline: rgba(255, 255, 255, 0.07);
+      --border-hover: rgba(255, 255, 255, 0.14);
+      --border-purple: rgba(182, 110, 250, 0.32);
+
+      --text-primary: #f7f8f8;
+      --text-secondary: #a1a1b5;
+      --text-muted: #64647a;
+
+      /* Exact main.py gradient stops */
+      --grad-1: #703ed6;
+      --grad-2: #9350f0;
+      --grad-3: #b66efa;
+      --grad-4: #d696ff;
+      --grad-5: #f0cdff;
+      --grad-main: linear-gradient(90deg, #703ed6 0%, #9350f0 25%, #b66efa 50%, #d696ff 75%, #f0cdff 100%);
+      --grad-btn: linear-gradient(135deg, #703ed6 0%, #9350f0 55%, #b66efa 100%);
+
+      --ok: #34d399;
+      --ok-bg: rgba(52, 211, 153, 0.1);
+      --warn: #fbbf24;
+      --warn-bg: rgba(251, 191, 36, 0.1);
+      --err: #f87171;
+      --err-bg: rgba(248, 113, 113, 0.1);
+
+      --ease: cubic-bezier(0.16, 1, 0.3, 1);
+      --font-sans: 'Red Hat Display', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-mono: 'Red Hat Display', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      overflow: hidden;
+    }
+
+    /* Reflect-style cosmic nebula + Node.js/Linear architectural dot grid */
+    .bg-atmosphere {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      background:
+        radial-gradient(ellipse 65% 45% at 55% -10%, rgba(147, 80, 240, 0.18), transparent 70%),
+        radial-gradient(ellipse 40% 35% at 15% 105%, rgba(112, 62, 214, 0.12), transparent 65%);
+    }
+
+    .bg-grid {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+      background-size: 24px 24px;
+      mask-image: radial-gradient(ellipse 80% 70% at 50% 30%, black 20%, transparent 80%);
+      -webkit-mask-image: radial-gradient(ellipse 80% 70% at 50% 30%, black 20%, transparent 80%);
+    }
+
+    .app {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      height: 100vh;
+      width: 100vw;
+    }
+
+    /* Linear + Reflect Sidebar */
+    .sidebar {
+      width: 264px;
+      flex-shrink: 0;
+      background: var(--bg-sidebar);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-right: 1px solid var(--border-hairline);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 18px 14px;
+      user-select: none;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 8px 16px;
+      border-bottom: 1px solid var(--border-hairline);
+      margin-bottom: 16px;
+    }
+
+    .brand-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-title {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      background: var(--grad-main);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .brand-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .ws-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border-hairline);
+    }
+
+    .ws-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--warn);
+      transition: background 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .ws-dot.connected {
+      background: var(--ok);
+      box-shadow: 0 0 10px rgba(52, 211, 153, 0.75);
+    }
+
+    .nav-section-label {
+      font-size: 10.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      padding: 0 10px 8px;
+    }
+
+    .nav-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .nav-item {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 11px;
+      border-radius: 8px;
+      color: var(--text-secondary);
+      background: transparent;
+      border: 1px solid transparent;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 500;
+      transition: all 160ms var(--ease);
+      text-align: left;
+      width: 100%;
+    }
+
+    .nav-item-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .nav-item svg {
+      width: 15px;
+      height: 15px;
+      opacity: 0.7;
+      transition: opacity 160ms var(--ease), color 160ms var(--ease);
+    }
+
+    .nav-item:hover {
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-primary);
+    }
+
+    .nav-item:hover svg { opacity: 1; }
+
+    .nav-item.active {
+      background: linear-gradient(90deg, rgba(147, 80, 240, 0.16) 0%, rgba(147, 80, 240, 0.05) 100%);
+      border-color: rgba(182, 110, 250, 0.26);
+      color: var(--text-primary);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    .nav-item.active::before {
+      content: "";
+      position: absolute;
+      left: -1px;
+      top: 7px;
+      bottom: 7px;
+      width: 2.5px;
+      border-radius: 0 2px 2px 0;
+      background: var(--grad-main);
+    }
+
+    .nav-item.active svg {
+      opacity: 1;
+      color: var(--grad-4);
+    }
+
+    .nav-badge {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.045);
+      border: 1px solid var(--border-hairline);
+      color: var(--text-secondary);
+    }
+
+    .nav-item.active .nav-badge {
+      background: rgba(182, 110, 250, 0.18);
+      border-color: rgba(182, 110, 250, 0.3);
+      color: var(--grad-5);
+    }
+
+    .sidebar-footer {
+      border-top: 1px solid var(--border-hairline);
+      padding-top: 12px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .mini-stat {
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--border-hairline);
+      border-radius: 8px;
+      padding: 8px 6px;
+      text-align: center;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+    }
+
+    .mini-stat-val {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .mini-stat-lbl {
+      font-size: 10px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    /* Main Layout */
+    .main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .topbar {
+      height: 62px;
+      flex-shrink: 0;
+      border-bottom: 1px solid var(--border-hairline);
+      padding: 0 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(7, 6, 11, 0.65);
+      backdrop-filter: blur(14px);
+    }
+
+    .topbar-title {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+    }
+
+    .topbar-title > span:first-child {
+      font-size: 16.5px;
+      font-weight: 600;
+      letter-spacing: -0.025em;
+      color: var(--text-primary);
+    }
+
+    .topbar-sub {
+      font-size: 13px;
+      color: var(--text-muted);
+      font-weight: 400;
+    }
+
+    .content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 26px 30px;
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.1); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.18); }
+
+    .tab-panel {
+      display: none;
+      animation: panelIn 220ms var(--ease);
+      height: 100%;
+    }
+    .tab-panel.active { display: block; }
+    .tab-panel.logs-panel.active { display: flex; flex-direction: column; height: 100%; }
+
+    @keyframes panelIn {
+      from { opacity: 0; transform: translateY(5px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Glass Specular Cards (Reflect + Linear) */
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+      gap: 16px;
+    }
+
+    .card {
+      position: relative;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.036) 0%, rgba(255, 255, 255, 0.014) 100%);
+      border: 1px solid var(--border-hairline);
+      border-radius: 12px;
+      padding: 17px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 6px 20px rgba(0, 0, 0, 0.28);
+      transition: transform 180ms var(--ease), border-color 180ms var(--ease), background 180ms var(--ease), box-shadow 180ms var(--ease);
+    }
+
+    .card:hover {
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0.02) 100%);
+      border-color: var(--border-hover);
+    }
+
+    .card.clickable { cursor: pointer; }
+
+    .card.clickable:hover {
+      transform: translateY(-2px);
+      border-color: var(--border-purple);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.1),
+        0 14px 32px rgba(0, 0, 0, 0.45),
+        0 0 24px rgba(147, 80, 240, 0.12);
+    }
+
+    .acct-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .acct-identity {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .avatar-wrap {
+      position: relative;
+      width: 42px;
+      height: 42px;
+      flex-shrink: 0;
+    }
+
+    .avatar, .avatar-fallback {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      object-fit: cover;
+      background: #141320;
+      border: 2px solid var(--acct-color, #b66efa);
+      box-shadow: 0 0 14px rgba(182, 110, 250, 0.18);
+    }
+
+    .avatar-fallback {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--acct-color, #b66efa);
+    }
+
+    .acct-names { min-width: 0; }
+
+    .acct-display {
+      font-size: 14.5px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .acct-user {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 500;
+      padding: 3px 9px;
+      border-radius: 999px;
+      text-transform: capitalize;
+      flex-shrink: 0;
+    }
+
+    .status-running {
+      color: var(--grad-5);
+      background: rgba(147, 80, 240, 0.16);
+      border: 1px solid rgba(182, 110, 250, 0.3);
+    }
+    .status-done {
+      color: var(--ok);
+      background: var(--ok-bg);
+      border: 1px solid rgba(52, 211, 153, 0.25);
+    }
+    .status-paused {
+      color: var(--warn);
+      background: var(--warn-bg);
+      border: 1px solid rgba(251, 191, 36, 0.25);
+    }
+    .status-error, .status-failed {
+      color: var(--err);
+      background: var(--err-bg);
+      border: 1px solid rgba(248, 113, 113, 0.25);
+    }
+    .status-idle, .status-ready, .status-fetching, .status-unenrolled {
+      color: var(--text-secondary);
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-hairline);
+    }
+
+    .status-dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+
+    .acct-meta-row {
+      margin-top: 15px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border-hairline);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      color: var(--text-secondary);
+    }
+
+    .acct-id-chip {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .acct-stats {
+      display: flex;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+    }
+
+    /* Progress Bar */
+    .progress-track {
+      width: 100%;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.06);
+      border-radius: 999px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .progress-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--grad-main);
+      box-shadow: 0 0 12px rgba(182, 110, 250, 0.45);
+      transition: width 320ms var(--ease);
+    }
+
+    .progress-fill.paused { background: linear-gradient(90deg, #f59e0b, #fbbf24); box-shadow: none; }
+    .progress-fill.done { background: linear-gradient(90deg, #10b981, #34d399); box-shadow: 0 0 10px rgba(52, 211, 153, 0.35); }
+    .progress-fill.failed { background: linear-gradient(90deg, #dc2626, #f87171); box-shadow: none; }
+
+    .qm-summary { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; }
+    .qm-summary-top { display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; color: var(--text-secondary); }
+
+    .qm-open-hint {
+      margin-top: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      transition: color 160ms var(--ease);
+    }
+    .card.clickable:hover .qm-open-hint { color: var(--grad-4); }
+
+    /* Buttons & Controls */
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 15px;
+      border-radius: 8px;
+      border: 1px solid rgba(214, 150, 255, 0.4);
+      background: var(--grad-btn);
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 4px 16px rgba(147, 80, 240, 0.3);
+      transition: filter 150ms ease, transform 120ms ease, box-shadow 150ms ease;
+    }
+    .btn-primary:hover { filter: brightness(1.1); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 6px 20px rgba(147, 80, 240, 0.42); }
+    .btn-primary:active { transform: scale(0.98); }
+
+    .btn-ghost {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 12px;
+      border-radius: 7px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border-hairline);
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 150ms var(--ease);
+    }
+    .btn-ghost:hover {
+      background: rgba(255, 255, 255, 0.07);
+      border-color: var(--border-hover);
+      color: var(--text-primary);
+    }
+
+    .btn-action {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 13px;
+      border-radius: 7px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      border: 1px solid var(--border-hairline);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-primary);
+      transition: all 150ms var(--ease);
+      flex-shrink: 0;
+    }
+    .btn-action:hover { background: rgba(255, 255, 255, 0.08); border-color: var(--border-hover); }
+    .btn-action.pause { color: var(--warn); border-color: rgba(251, 191, 36, 0.3); background: rgba(251, 191, 36, 0.08); }
+    .btn-action.pause:hover { background: rgba(251, 191, 36, 0.16); }
+    .btn-action.resume { color: var(--grad-5); border-color: rgba(182, 110, 250, 0.35); background: rgba(147, 80, 240, 0.16); }
+    .btn-action.resume:hover { background: rgba(147, 80, 240, 0.25); }
+
+    /* Node.js-inspired Terminal Window for Logs */
+    .terminal-shell {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-terminal);
+      border: 1px solid var(--border-hairline);
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 12px 32px rgba(0, 0, 0, 0.4);
+    }
+
+    .terminal-chrome {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      background: rgba(255, 255, 255, 0.025);
+      border-bottom: 1px solid var(--border-hairline);
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .chrome-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .chrome-dots {
+      display: flex;
+      gap: 6px;
+    }
+    .chrome-dots span {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    .chrome-title {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    .filter-pills {
+      display: flex;
+      gap: 3px;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid var(--border-hairline);
+      padding: 3px;
+      border-radius: 7px;
+    }
+
+    .filter-pill {
+      padding: 4px 10px;
+      border-radius: 5px;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 140ms ease, color 140ms ease;
+    }
+    .filter-pill:hover { color: var(--text-primary); }
+    .filter-pill.active { background: rgba(255, 255, 255, 0.09); color: var(--text-primary); }
+
+    .logs-actions { display: flex; align-items: center; gap: 12px; }
+
+    .toggle-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--text-secondary);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .switch {
+      width: 34px;
+      height: 19px;
+      background: rgba(255, 255, 255, 0.09);
+      border: 1px solid var(--border-hairline);
+      border-radius: 999px;
+      position: relative;
+      cursor: pointer;
+      transition: background 180ms var(--ease), border-color 180ms var(--ease);
+    }
+    .switch::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: var(--text-secondary);
+      transition: transform 180ms var(--ease), background 180ms var(--ease);
+    }
+    .switch.on {
+      background: rgba(147, 80, 240, 0.42);
+      border-color: rgba(182, 110, 250, 0.6);
+    }
+    .switch.on::after {
+      transform: translateX(15px);
+      background: #ffffff;
+    }
+
+    .terminal {
+      flex: 1;
+      min-height: 0;
+      padding: 15px 18px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 1.65;
+      overflow-y: auto;
+    }
+
+    .log-line {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+    .log-line:hover { background: rgba(255, 255, 255, 0.03); }
+    .log-time { color: var(--text-muted); flex-shrink: 0; }
+    .log-tag { width: 96px; flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+    .log-lvl { width: 44px; flex-shrink: 0; font-size: 10.5px; font-weight: 600; text-transform: uppercase; }
+    .log-lvl.info { color: var(--grad-4); }
+    .log-lvl.ok   { color: var(--ok); }
+    .log-lvl.warn { color: var(--warn); }
+    .log-lvl.err  { color: var(--err); }
+    .log-msg { color: #d6d6e4; word-break: break-word; }
+
+    /* Banners, Toolbars & Settings */
+    .qm-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 18px;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .qm-toolbar-actions { display: flex; align-items: center; gap: 8px; }
+
+    .first-run-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 13px 18px;
+      margin-bottom: 20px;
+      border-radius: 10px;
+      background: linear-gradient(90deg, rgba(147, 80, 240, 0.14) 0%, rgba(112, 62, 214, 0.06) 100%);
+      border: 1px solid rgba(182, 110, 250, 0.32);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      color: var(--text-primary);
+    }
+    .first-run-banner.show { display: flex; }
+
+    .settings-list {
+      max-width: 680px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .setting-row {
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.032) 0%, rgba(255, 255, 255, 0.014) 100%);
+      border: 1px solid var(--border-hairline);
+      border-radius: 10px;
+      padding: 16px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    }
+
+    .setting-title { font-size: 14.5px; font-weight: 600; color: var(--text-primary); margin-bottom: 2px; }
+    .setting-desc { font-size: 13px; color: var(--text-muted); }
+
+    .empty-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 64px 20px;
+      text-align: center;
+      color: var(--text-muted);
+      border: 1px dashed var(--border-hairline);
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.012);
+    }
+    .empty-state svg { width: 30px; height: 30px; margin-bottom: 12px; opacity: 0.45; }
+    .empty-title { font-size: 13.5px; font-weight: 500; color: var(--text-secondary); margin-bottom: 4px; }
+
+    /* Modal Popup (Reflect + Linear depth) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(4, 3, 8, 0.76);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 24px;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal-card {
+      width: 100%;
+      max-width: 760px;
+      max-height: 86vh;
+      background: var(--bg-elevated);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 14px;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.09),
+        0 32px 90px rgba(0, 0, 0, 0.85),
+        0 0 50px rgba(147, 80, 240, 0.12);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transform: scale(0.97) translateY(8px);
+      animation: modalIn 210ms var(--ease) forwards;
+    }
+    @keyframes modalIn { to { transform: scale(1) translateY(0); } }
+
+    .modal-header {
+      padding: 18px 22px;
+      border-bottom: 1px solid var(--border-hairline);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      background: rgba(255, 255, 255, 0.02);
+    }
+    .modal-header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    .modal-filters {
+      padding: 10px 22px;
+      border-bottom: 1px solid var(--border-hairline);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      background: rgba(0, 0, 0, 0.2);
+    }
+
+    .modal-body {
+      padding: 18px 22px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .quest-container {
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.03) 0%, rgba(255, 255, 255, 0.012) 100%);
+      border: 1px solid var(--border-hairline);
+      border-radius: 10px;
+      padding: 14px;
+      display: flex;
+      gap: 14px;
+      align-items: center;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+      transition: border-color 150ms var(--ease), background 150ms var(--ease);
+    }
+    .quest-container:hover { border-color: var(--border-hover); background: rgba(255, 255, 255, 0.04); }
+
+    .quest-thumb-wrap {
+      width: 92px;
+      height: 58px;
+      border-radius: 8px;
+      overflow: hidden;
+      flex-shrink: 0;
+      background: #171525;
+      border: 1px solid var(--border-hairline);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--grad-4);
+    }
+    .quest-thumb { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+    .quest-info { flex: 1; min-width: 0; }
+    .quest-top-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+    .quest-title { font-size: 14.5px; font-weight: 600; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .quest-tags { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 9px; }
+    .quest-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-hairline);
+      color: var(--text-secondary);
+    }
+    .quest-chip.reward {
+      background: rgba(147, 80, 240, 0.14);
+      border-color: rgba(182, 110, 250, 0.28);
+      color: var(--grad-5);
+    }
+
+    .quest-prog-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 6px;
+    }
+
+    .quest-actions-col { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+
+    .btn-close {
+      width: 30px;
+      height: 30px;
+      border-radius: 7px;
+      border: 1px solid var(--border-hairline);
+      background: transparent;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 140ms ease, color 140ms ease;
+    }
+    .btn-close:hover { background: rgba(255, 255, 255, 0.07); color: var(--text-primary); }
+  </style>
+</head>
+<body>
+  <div class="bg-atmosphere"></div>
+  <div class="bg-grid"></div>
+
+  <div class="app">
+    <aside class="sidebar">
+      <div>
+        <div class="brand">
+          <div class="brand-left">
+            <div>
+              <div class="brand-title">Quest Completer</div>
+              <div class="brand-sub">made by inflammabilities</div>
+            </div>
+          </div>
+          <div class="ws-pill" title="WebSocket status">
+            <span class="ws-dot" id="wsDot"></span>
+            <span id="wsText">Sync</span>
+          </div>
+        </div>
+
+        <div class="nav-section-label">Workspace</div>
+        <nav class="nav-list">
+          <button class="nav-item active" data-tab="accounts" onclick="switchTab('accounts')">
+            <span class="nav-item-left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+                <circle cx="9" cy="7" r="4"/>
+                <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
+                <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+              </svg>
+              <span>Accounts</span>
+            </span>
+            <span class="nav-badge" id="badgeAccounts">0</span>
+          </button>
+
+          <button class="nav-item" data-tab="logs" onclick="switchTab('logs')">
+            <span class="nav-item-left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="4 17 10 11 4 5"/>
+                <line x1="12" y1="19" x2="20" y2="19"/>
+              </svg>
+              <span>Logs</span>
+            </span>
+            <span class="nav-badge" id="badgeLogs">0</span>
+          </button>
+
+          <button class="nav-item" data-tab="quests" onclick="switchTab('quests')">
+            <span class="nav-item-left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/>
+                <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/>
+                <path d="M4 22h16"/>
+                <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/>
+                <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/>
+                <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>
+              </svg>
+              <span>Quest Manager</span>
+            </span>
+            <span class="nav-badge" id="badgeQuests">0</span>
+          </button>
+
+          <button class="nav-item" data-tab="settings" onclick="switchTab('settings')">
+            <span class="nav-item-left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="3"/>
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+              </svg>
+              <span>Settings</span>
+            </span>
+          </button>
+        </nav>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="mini-stat">
+          <div class="mini-stat-val" id="statAccts">0</div>
+          <div class="mini-stat-lbl">Accounts</div>
+        </div>
+        <div class="mini-stat">
+          <div class="mini-stat-val" id="statActive">0</div>
+          <div class="mini-stat-lbl">Running</div>
+        </div>
+        <div class="mini-stat">
+          <div class="mini-stat-val" id="statDone">0</div>
+          <div class="mini-stat-lbl">Done</div>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="topbar-title">
+          <span id="topbarTitle">Accounts</span>
+          <span class="topbar-sub" id="topbarSub">Active Discord sessions and status</span>
+        </div>
+      </header>
+
+      <div class="content">
+        <div class="first-run-banner" id="firstRunBanner">
+          <div>
+            <strong>First-run setup:</strong> Automation options are turned off by default. Configure Auto-Enroll and Auto-Start in Settings, or start quests manually below.
+          </div>
+          <button class="btn-primary" onclick="switchTab('settings')">Open Settings</button>
+        </div>
+
+        <!-- Accounts Tab -->
+        <section class="tab-panel active" id="tab-accounts">
+          <div class="cards-grid" id="accountsGrid"></div>
+        </section>
+
+        <!-- Logs Tab -->
+        <section class="tab-panel logs-panel" id="tab-logs">
+          <div class="terminal-shell">
+            <div class="terminal-chrome">
+              <div class="chrome-left">
+                <div class="chrome-dots"><span></span><span></span><span></span></div>
+                <span class="chrome-title">quest-runner - live stdout</span>
+                <div class="filter-pills">
+                  <button class="filter-pill active" data-lvl="all" onclick="setLogFilter('all')">All</button>
+                  <button class="filter-pill" data-lvl="info" onclick="setLogFilter('info')">Info</button>
+                  <button class="filter-pill" data-lvl="ok" onclick="setLogFilter('ok')">Success</button>
+                  <button class="filter-pill" data-lvl="warn" onclick="setLogFilter('warn')">Warn</button>
+                  <button class="filter-pill" data-lvl="err" onclick="setLogFilter('err')">Error</button>
+                </div>
+              </div>
+              <div class="logs-actions">
+                <label class="toggle-label" onclick="toggleAutoScroll()">
+                  <span class="switch on" id="autoScrollSwitch"></span>
+                  <span>Auto-scroll</span>
+                </label>
+                <button class="btn-ghost" onclick="clearLogs()">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
+                  </svg>
+                  Clear
+                </button>
+              </div>
+            </div>
+            <div class="terminal" id="terminal"></div>
+          </div>
+        </section>
+
+        <!-- Quest Manager Tab -->
+        <section class="tab-panel" id="tab-quests">
+          <div class="qm-toolbar">
+            <div style="font-size:12px;color:var(--text-muted)">
+              Click any account card to inspect, enroll, start, pause, or stop its quests.
+            </div>
+            <div class="qm-toolbar-actions">
+              <button class="btn-ghost" onclick="refreshAllAccounts()">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+                </svg>
+                Refresh All
+              </button>
+              <button class="btn-primary" onclick="startAllAccounts()">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+                Start All Quests (All Accounts)
+              </button>
+            </div>
+          </div>
+          <div class="cards-grid" id="questManagerGrid"></div>
+        </section>
+
+        <!-- Settings Tab -->
+        <section class="tab-panel" id="tab-settings">
+          <div class="settings-list">
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">Auto-Enroll Quests</div>
+                <div class="setting-desc">Automatically enroll accounts in eligible quests on startup and refresh.</div>
+              </div>
+              <div class="switch" id="setAutoEnroll" onclick="toggleSetting('auto_enroll')"></div>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">Auto-Start Quests</div>
+                <div class="setting-desc">Automatically start enrolled quests as soon as accounts finish fetching.</div>
+              </div>
+              <div class="switch" id="setAutoStart" onclick="toggleSetting('auto_start_quests')"></div>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">Keep Web Interface Enabled</div>
+                <div class="setting-desc">Launch the local web interface automatically on future runs (saved to interface_config.json).</div>
+              </div>
+              <div class="switch" id="setWebEnabled" onclick="toggleSetting('enabled')"></div>
+            </div>
+
+            <div class="setting-row" style="margin-top:8px">
+              <div>
+                <div class="setting-title">Shutdown Script</div>
+                <div class="setting-desc">Stop all running quest tasks and close the local server cleanly.</div>
+              </div>
+              <button class="btn-action pause" onclick="shutdownApp()">Shutdown</button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- Quest Manager Account Detail Modal -->
+  <div class="modal-backdrop" id="questModal" onclick="if(event.target===this) closeModal()">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="acct-identity" id="modalAcctIdentity"></div>
+        <div class="modal-header-actions">
+          <button class="btn-ghost" onclick="refreshModalAccount()" title="Refresh quests">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+            </svg>
+            Refresh
+          </button>
+          <button class="btn-ghost" id="modalEnrollAllBtn" onclick="enrollAllAccountQuests()">Enroll All</button>
+          <button class="btn-primary" id="modalStartAllBtn" onclick="startAllAccountQuests()">Start All</button>
+          <button class="btn-action" id="modalToggleAllBtn" onclick="toggleAllAccountQuests()"></button>
+          <button class="btn-close" onclick="closeModal()" title="Close (Esc)">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+      <div class="modal-filters" id="modalFilters">
+        <button class="filter-pill active" data-qfilter="all" onclick="setModalFilter('all')">All</button>
+        <button class="filter-pill" data-qfilter="active" onclick="setModalFilter('active')">Active</button>
+        <button class="filter-pill" data-qfilter="ready" onclick="setModalFilter('ready')">Ready</button>
+        <button class="filter-pill" data-qfilter="unenrolled" onclick="setModalFilter('unenrolled')">Unenrolled</button>
+        <button class="filter-pill" data-qfilter="done" onclick="setModalFilter('done')">Done</button>
+      </div>
+      <div class="modal-body" id="modalQuestList"></div>
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      accounts: {},
+      logs: [],
+      settings: { enabled: true, auto_enroll: false, auto_start_quests: false, configured: false },
+      activeTab: 'accounts',
+      logFilter: 'all',
+      modalFilter: 'all',
+      autoScroll: true,
+      modalAcctId: null,
+    };
+
+    const tabMeta = {
+      accounts: ['Accounts', 'Active Discord sessions and status'],
+      logs: ['Logs', 'Live terminal stream'],
+      quests: ['Quest Manager', 'Click an account card to inspect, start, pause, or resume quests'],
+      settings: ['Settings', 'Configure automation defaults and web interface preferences'],
+    };
+
+    const DISCORD_SVG = `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994.021-.041.001-.09-.041-.106a13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028z"/></svg>`;
+    const ORB_SVG = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 6.36 15.36"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>`;
+    const QUEST_FALLBACK_SVG = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L14.8 8.5L21.5 9.3L16.5 13.8L17.9 20.5L12 17L6.1 20.5L7.5 13.8L2.5 9.3L9.2 8.5L12 2Z"/></svg>`;
+
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    function fmtTimeLeft(rem) {
+      rem = Math.max(0, Math.floor(rem));
+      const m = Math.floor(rem / 60);
+      const s = rem % 60;
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')} left`;
+    }
+
+    function fmtExpiry(iso) {
+      if (!iso) return '';
+      const diff = (new Date(iso).getTime() - Date.now()) / 1000;
+      if (isNaN(diff) || diff <= 0) return 'Expired';
+      const d = Math.floor(diff / 86400);
+      const h = Math.floor((diff % 86400) / 3600);
+      if (d > 0) return `Expires in ${d}d ${h}h`;
+      const m = Math.floor((diff % 3600) / 60);
+      return `Expires in ${h}h ${m}m`;
+    }
+
+    function switchTab(tab) {
+      state.activeTab = tab;
+      document.querySelectorAll('.nav-item').forEach(el => {
+        el.classList.toggle('active', el.dataset.tab === tab);
+      });
+      document.querySelectorAll('.tab-panel').forEach(el => {
+        el.classList.toggle('active', el.id === `tab-${tab}`);
+      });
+      const [title, sub] = tabMeta[tab];
+      document.getElementById('topbarTitle').textContent = title;
+      document.getElementById('topbarSub').textContent = sub;
+      if (tab === 'logs' && state.autoScroll) {
+        const term = document.getElementById('terminal');
+        term.scrollTop = term.scrollHeight;
+      }
+    }
+
+    function setLogFilter(lvl) {
+      state.logFilter = lvl;
+      document.querySelectorAll('.terminal-chrome .filter-pill').forEach(el => {
+        el.classList.toggle('active', el.dataset.lvl === lvl);
+      });
+      renderLogs();
+    }
+
+    function setModalFilter(f) {
+      state.modalFilter = f;
+      document.querySelectorAll('#modalFilters .filter-pill').forEach(el => {
+        el.classList.toggle('active', el.dataset.qfilter === f);
+      });
+      renderModal();
+    }
+
+    function toggleAutoScroll() {
+      state.autoScroll = !state.autoScroll;
+      document.getElementById('autoScrollSwitch').classList.toggle('on', state.autoScroll);
+      if (state.autoScroll) {
+        const term = document.getElementById('terminal');
+        term.scrollTop = term.scrollHeight;
+      }
+    }
+
+    function clearLogs() {
+      state.logs = [];
+      renderLogs();
+      updateBadges();
+    }
+
+    function avatarHtml(acct) {
+      if (acct.avatar_url) {
+        return `<img class="avatar" src="${esc(acct.avatar_url)}" style="--acct-color:${esc(acct.color)}" onerror="this.outerHTML='<div class=\\'avatar-fallback\\' style=\\'--acct-color:${esc(acct.color)}\\'>${DISCORD_SVG.replace(/"/g, '&quot;')}</div>'">`;
+      }
+      return `<div class="avatar-fallback" style="--acct-color:${esc(acct.color)}">${DISCORD_SVG}</div>`;
+    }
+
+    function statusBadgeHtml(status) {
+      const s = status || 'ready';
+      return `<span class="status-badge status-${esc(s)}"><span class="status-dot"></span>${esc(s)}</span>`;
+    }
+
+    function updateBadges() {
+      const accts = Object.values(state.accounts);
+      let runningQ = 0, doneQ = 0;
+      for (const a of accts) {
+        for (const q of Object.values(a.quests || {})) {
+          if (q.status === 'running' || q.status === 'paused') runningQ++;
+          if (q.status === 'done') doneQ++;
+        }
+      }
+      document.getElementById('badgeAccounts').textContent = accts.length;
+      document.getElementById('badgeLogs').textContent = state.logs.length;
+      document.getElementById('badgeQuests').textContent = runningQ;
+      document.getElementById('statAccts').textContent = accts.length;
+      document.getElementById('statActive').textContent = runningQ;
+      document.getElementById('statDone').textContent = doneQ;
+    }
+
+    function renderAccounts() {
+      const grid = document.getElementById('accountsGrid');
+      const accts = Object.values(state.accounts);
+      if (!accts.length) {
+        grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1">
+          ${DISCORD_SVG}
+          <div class="empty-title">No active accounts yet</div>
+          <div>Accounts will appear here as soon as they sign in.</div>
+        </div>`;
+        return;
+      }
+      grid.innerHTML = accts.map(a => {
+        const qs = Object.values(a.quests || {});
+        const active = qs.filter(q => q.status === 'running' || q.status === 'paused').length;
+        const done = qs.filter(q => q.status === 'done').length;
+        return `
+          <div class="card">
+            <div class="acct-head">
+              <div class="acct-identity">
+                <div class="avatar-wrap">${avatarHtml(a)}</div>
+                <div class="acct-names">
+                  <div class="acct-display">${esc(a.display_name || a.tag)}</div>
+                  <div class="acct-user">@${esc(a.username)}</div>
+                </div>
+              </div>
+              ${statusBadgeHtml(a.status)}
+            </div>
+            <div class="acct-meta-row">
+              <span class="acct-id-chip">ID: ${esc(a.id)}</span>
+              <span class="acct-stats">
+                <span>${active} active</span>
+                <span>·</span>
+                <span>${done}/${qs.length} done</span>
+              </span>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    function renderQuestManager() {
+      const grid = document.getElementById('questManagerGrid');
+      const accts = Object.values(state.accounts).filter(a => Object.keys(a.quests || {}).length > 0);
+      if (!accts.length) {
+        grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1">
+          ${QUEST_FALLBACK_SVG}
+          <div class="empty-title">No accounts with quests</div>
+          <div>Accounts with available or enrolled quests will appear here as clickable cards.</div>
+        </div>`;
+        return;
+      }
+      grid.innerHTML = accts.map(a => {
+        const qs = Object.values(a.quests || {});
+        const running = qs.filter(q => q.status === 'running').length;
+        const paused = qs.filter(q => q.status === 'paused').length;
+        const done = qs.filter(q => q.status === 'done').length;
+        const avgPct = qs.length
+          ? Math.round(qs.reduce((acc, q) => acc + (q.target ? Math.min(q.progress / q.target, 1) : 1), 0) / qs.length * 100)
+          : 0;
+        const overallStatus = paused > 0 && running === 0 ? 'paused' : (done === qs.length ? 'done' : (running > 0 ? 'running' : 'ready'));
+        return `
+          <div class="card clickable" onclick="openModal('${esc(a.id)}')">
+            <div class="acct-head">
+              <div class="acct-identity">
+                <div class="avatar-wrap">${avatarHtml(a)}</div>
+                <div class="acct-names">
+                  <div class="acct-display">${esc(a.display_name || a.tag)}</div>
+                  <div class="acct-user">@${esc(a.username)}</div>
+                </div>
+              </div>
+              ${statusBadgeHtml(overallStatus)}
+            </div>
+            <div class="qm-summary">
+              <div class="qm-summary-top">
+                <span>${running} running · ${paused} paused · ${done} done</span>
+                <span style="font-family:var(--font-mono)">${avgPct}%</span>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill ${overallStatus}" style="width:${avgPct}%"></div>
+              </div>
+            </div>
+            <div class="qm-open-hint">
+              <span>${qs.length} quest${qs.length === 1 ? '' : 's'}</span>
+              <span>Manage Quests →</span>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    function renderLogLine(entry) {
+      const tagHtml = entry.tag
+        ? `<span class="log-tag" style="color:${esc(entry.col || '#b66efa')}">[${esc(entry.tag)}]</span>`
+        : `<span class="log-tag" style="color:var(--text-muted)">[system]</span>`;
+      return `<div class="log-line">
+        <span class="log-time">${esc(entry.time)}</span>
+        ${tagHtml}
+        <span class="log-lvl ${esc(entry.level)}">${esc(entry.level)}</span>
+        <span class="log-msg">${esc(entry.msg)}</span>
+      </div>`;
+    }
+
+    function renderLogs() {
+      const term = document.getElementById('terminal');
+      const filtered = state.logFilter === 'all'
+        ? state.logs
+        : state.logs.filter(l => l.level === state.logFilter);
+      term.innerHTML = filtered.map(renderLogLine).join('');
+      if (state.autoScroll) term.scrollTop = term.scrollHeight;
+    }
+
+    function appendLog(entry) {
+      state.logs.push(entry);
+      if (state.logs.length > 1000) state.logs.shift();
+      updateBadges();
+      if (state.logFilter !== 'all' && entry.level !== state.logFilter) return;
+      const term = document.getElementById('terminal');
+      term.insertAdjacentHTML('beforeend', renderLogLine(entry));
+      if (state.autoScroll) term.scrollTop = term.scrollHeight;
+    }
+
+    function openModal(acctId) {
+      state.modalAcctId = acctId;
+      renderModal();
+      document.getElementById('questModal').classList.add('open');
+    }
+
+    function closeModal() {
+      state.modalAcctId = null;
+      document.getElementById('questModal').classList.remove('open');
+    }
+
+    function renderModal() {
+      if (!state.modalAcctId) return;
+      const acct = state.accounts[state.modalAcctId];
+      if (!acct) { closeModal(); return; }
+
+      document.getElementById('modalAcctIdentity').innerHTML = `
+        <div class="avatar-wrap">${avatarHtml(acct)}</div>
+        <div class="acct-names">
+          <div class="acct-display">${esc(acct.display_name || acct.tag)}</div>
+          <div class="acct-user">@${esc(acct.username)} · ${esc(acct.id)}</div>
+        </div>`;
+
+      const qs = Object.values(acct.quests || {});
+      const active = qs.filter(q => q.status === 'running' || q.status === 'paused');
+      const startable = qs.filter(q => q.status === 'ready' || q.status === 'unenrolled' || q.status === 'failed');
+      const enrollable = qs.filter(q => q.status === 'unenrolled');
+
+      document.getElementById('modalStartAllBtn').style.display = startable.length ? 'inline-flex' : 'none';
+      document.getElementById('modalEnrollAllBtn').style.display = enrollable.length ? 'inline-flex' : 'none';
+
+      const allBtn = document.getElementById('modalToggleAllBtn');
+      if (!active.length) {
+        allBtn.style.display = 'none';
+      } else {
+        allBtn.style.display = 'inline-flex';
+        const anyRunning = active.some(q => !q.paused);
+        allBtn.className = `btn-action ${anyRunning ? 'pause' : 'resume'}`;
+        allBtn.innerHTML = anyRunning
+          ? `<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg> Pause All`
+          : `<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg> Resume All`;
+      }
+
+      const filteredQs = qs.filter(q => {
+        if (state.modalFilter === 'all') return true;
+        if (state.modalFilter === 'active') return q.status === 'running' || q.status === 'paused';
+        if (state.modalFilter === 'ready') return q.status === 'ready' || q.status === 'failed';
+        if (state.modalFilter === 'unenrolled') return q.status === 'unenrolled';
+        if (state.modalFilter === 'done') return q.status === 'done';
+        return true;
+      });
+
+      const list = document.getElementById('modalQuestList');
+      if (!filteredQs.length) {
+        list.innerHTML = `<div class="empty-state" style="padding:36px 20px">
+          <div class="empty-title">No quests match this filter</div>
+        </div>`;
+        return;
+      }
+
+      list.innerHTML = filteredQs.map(q => {
+        const pct = q.target ? Math.min(100, Math.round((q.progress / q.target) * 100)) : 100;
+        const curInt = Math.floor(q.progress || 0);
+        const tgtInt = Math.floor(q.target || 0);
+        const rem = Math.max(0, tgtInt - curInt);
+        const thumbHtml = q.thumbnail_url
+          ? `<img class="quest-thumb" src="${esc(q.thumbnail_url)}" onerror="this.outerHTML='${QUEST_FALLBACK_SVG.replace(/"/g, '&quot;')}'">`
+          : QUEST_FALLBACK_SVG;
+
+        const rwName = (q.reward && q.reward.name) ? q.reward.name : 'Quest Reward';
+        const expText = fmtExpiry(q.expires_at);
+        let btnHtml = '';
+        if (q.status === 'unenrolled') {
+          btnHtml = `
+            <button class="btn-ghost" onclick="enrollQuest('${esc(acct.id)}', '${esc(q.id)}')">Enroll</button>
+            <button class="btn-primary" onclick="startQuest('${esc(acct.id)}', '${esc(q.id)}')">Enroll &amp; Start</button>`;
+        } else if (q.status === 'ready' || q.status === 'failed') {
+          btnHtml = `<button class="btn-primary" onclick="startQuest('${esc(acct.id)}', '${esc(q.id)}')">Start</button>`;
+        } else if (q.status === 'running' || q.status === 'paused') {
+          btnHtml = `
+            <button class="btn-action ${q.paused ? 'resume' : 'pause'}" onclick="toggleQuest('${esc(acct.id)}', '${esc(q.id)}')">
+              ${q.paused
+                ? `<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg> Resume`
+                : `<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg> Pause`}
+            </button>
+            <button class="btn-ghost" onclick="stopQuest('${esc(acct.id)}', '${esc(q.id)}')" title="Stop task">Stop</button>`;
+        }
+
+        return `
+          <div class="quest-container">
+            <div class="quest-thumb-wrap">${thumbHtml}</div>
+            <div class="quest-info">
+              <div class="quest-top-row">
+                <div class="quest-title">${esc(q.name)}</div>
+                ${statusBadgeHtml(q.status)}
+              </div>
+              <div class="quest-tags">
+                <span class="quest-chip reward">${ORB_SVG} ${esc(rwName)}</span>
+                <span class="quest-chip">${esc(q.task_type || 'QUEST')}</span>
+                ${q.game_name ? `<span class="quest-chip">${esc(q.game_name)}</span>` : ''}
+                ${expText ? `<span class="quest-chip">${esc(expText)}</span>` : ''}
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill ${esc(q.status)}" style="width:${pct}%"></div>
+              </div>
+              <div class="quest-prog-meta">
+                <span>${pct}% · ${curInt}s / ${tgtInt}s</span>
+                <span>${q.status === 'done' ? 'Completed - claim in Discord' : (q.status === 'failed' ? 'Failed' : (q.status === 'unenrolled' ? 'Not enrolled' : (q.status === 'ready' ? 'Ready to start' : (q.paused ? 'Paused' : fmtTimeLeft(rem)))))}</span>
+              </div>
+            </div>
+            <div class="quest-actions-col">${btnHtml}</div>
+          </div>`;
+      }).join('');
+    }
+
+    function renderSettings() {
+      const s = state.settings || {};
+      document.getElementById('setAutoEnroll').classList.toggle('on', !!s.auto_enroll);
+      document.getElementById('setAutoStart').classList.toggle('on', !!s.auto_start_quests);
+      document.getElementById('setWebEnabled').classList.toggle('on', !!s.enabled);
+      document.getElementById('firstRunBanner').classList.toggle('show', !s.configured);
+    }
+
+    async function toggleSetting(key) {
+      const next = !state.settings[key];
+      const res = await fetch('/api/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ [key]: next }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        state.settings = data.settings;
+        renderSettings();
+      }
+    }
+
+    async function enrollQuest(acctId, questId) {
+      await fetch(`/api/quests/${encodeURIComponent(acctId)}/${encodeURIComponent(questId)}/enroll`, { method: 'POST' });
+    }
+
+    async function enrollAllAccountQuests() {
+      if (!state.modalAcctId) return;
+      await fetch(`/api/accounts/${encodeURIComponent(state.modalAcctId)}/enroll_all`, { method: 'POST' });
+    }
+
+    async function startQuest(acctId, questId) {
+      await fetch(`/api/quests/${encodeURIComponent(acctId)}/${encodeURIComponent(questId)}/start`, { method: 'POST' });
+    }
+
+    async function stopQuest(acctId, questId) {
+      await fetch(`/api/quests/${encodeURIComponent(acctId)}/${encodeURIComponent(questId)}/stop`, { method: 'POST' });
+    }
+
+    async function startAllAccountQuests() {
+      if (!state.modalAcctId) return;
+      await fetch(`/api/accounts/${encodeURIComponent(state.modalAcctId)}/start_all`, { method: 'POST' });
+    }
+
+    async function refreshModalAccount() {
+      if (!state.modalAcctId) return;
+      await fetch(`/api/accounts/${encodeURIComponent(state.modalAcctId)}/refresh`, { method: 'POST' });
+    }
+
+    async function startAllAccounts() {
+      await fetch('/api/start_all', { method: 'POST' });
+    }
+
+    async function refreshAllAccounts() {
+      await fetch('/api/refresh_all', { method: 'POST' });
+    }
+
+    async function shutdownApp() {
+      await fetch('/api/shutdown', { method: 'POST' });
+    }
+
+    async function toggleQuest(acctId, questId) {
+      await fetch(`/api/quests/${encodeURIComponent(acctId)}/${encodeURIComponent(questId)}/toggle`, { method: 'POST' });
+    }
+
+    async function toggleAllAccountQuests() {
+      if (!state.modalAcctId) return;
+      await fetch(`/api/accounts/${encodeURIComponent(state.modalAcctId)}/toggle_all`, { method: 'POST' });
+    }
+
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') closeModal();
+    });
+
+    function connectWS() {
+      const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+      const ws = new WebSocket(`${proto}://${location.host}/ws`);
+      const dot = document.getElementById('wsDot');
+      const txt = document.getElementById('wsText');
+
+      ws.onopen = () => { dot.classList.add('connected'); txt.textContent = 'Live'; };
+      ws.onclose = () => { dot.classList.remove('connected'); txt.textContent = 'Retry'; setTimeout(connectWS, 1500); };
+
+      ws.onmessage = (ev) => {
+        const msg = JSON.parse(ev.data);
+        if (msg.type === 'init') {
+          state.accounts = {};
+          for (const a of (msg.data.accounts || [])) state.accounts[a.id] = a;
+          state.logs = msg.data.logs || [];
+          if (msg.data.settings) state.settings = msg.data.settings;
+          renderAccounts();
+          renderQuestManager();
+          renderLogs();
+          renderSettings();
+          updateBadges();
+          if (state.modalAcctId) renderModal();
+        } else if (msg.type === 'settings_update') {
+          state.settings = msg.data;
+          renderSettings();
+        } else if (msg.type === 'log') {
+          appendLog(msg.data);
+        } else if (msg.type === 'account_update') {
+          state.accounts[msg.data.id] = msg.data;
+          renderAccounts();
+          renderQuestManager();
+          updateBadges();
+          if (state.modalAcctId === msg.data.id) renderModal();
+        } else if (msg.type === 'quest_update') {
+          const { acct_id, quest } = msg.data;
+          if (state.accounts[acct_id]) {
+            state.accounts[acct_id].quests = state.accounts[acct_id].quests || {};
+            state.accounts[acct_id].quests[quest.id] = quest;
+            renderAccounts();
+            renderQuestManager();
+            updateBadges();
+            if (state.modalAcctId === acct_id) renderModal();
+          }
+        }
+      };
+    }
+
+    connectWS();
+  </script>
+</body>
+</html>
