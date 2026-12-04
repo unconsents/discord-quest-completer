@@ -6,20 +6,20 @@
 
 ## Features
 
-- **Auto-enrollment** — Automatically accepts all available quests, no manual clicking required
-- **Multi-token support** — Run as many accounts as you want simultaneously, each with its own colored tag
-- **Concurrent quest completion** — All quests on each account run at the same time, not one by one
-- **Live progress list** — One row per quest that updates in place, and only redraws when a quest's progress or status actually changes
-- **Purple Eclipse theme** — Truecolor gradient banner and progress bars, with a centered header
-- **Automatic dependency setup** — Missing packages are installed on first run, and a conflicting `discord.py` install is removed for you
-- **Invalid token handling** — Bad tokens are detected on login and automatically removed from `tokens.txt`
-- **Failure protection** — A quest is aborted after 5 consecutive failed requests instead of retrying forever
+- **Auto-enrollment** - Automatically accepts all available quests, no manual clicking required
+- **Multi-token support** - Run as many accounts as you want simultaneously, each with its own colored tag
+- **Concurrent quest completion** - All quests on each account run at the same time, not one by one
+- **Live progress list** - One row per quest that updates in place, and only redraws when a quest's progress or status actually changes
+- **Purple Eclipse theme** - Truecolor gradient banner and progress bars, with a centered header
+- **Automatic dependency setup** - Missing packages are installed on first run, and a conflicting `discord.py` install is removed for you
+- **Invalid token handling** - Bad tokens are detected on login and automatically removed from `tokens.txt`
+- **Failure protection** - A quest is aborted after 5 consecutive failed requests instead of retrying forever
 - **Supported quest types:**
   - `WATCH_VIDEO` / `WATCH_VIDEO_ON_MOBILE`
   - `PLAY_ON_DESKTOP`
   - `STREAM_ON_DESKTOP`
   - `PLAY_ACTIVITY`
-- **Multi-task quests** — Quests that require all of their tasks (`and`) are handled, not just quests that need any one (`or`)
+- **Multi-task quests** - Quests that require all of their tasks (`and`) are handled, not just quests that need any one (`or`)
 
 ---
 
@@ -55,14 +55,14 @@ Running `pip install -r requirements.txt` is optional. The script installs anyth
 
 ## Configuration
 
-**`tokens.txt`** — one token per line:
+**`tokens.txt`** - one token per line:
 ```
 token1
 token2
 token3
 ```
 
-**`config.json`** — settings file in the same folder as `main.py`:
+**`config.json`** - settings file in the same folder as `main.py`:
 ```json
 {
     "timezone": "America/New_York",
